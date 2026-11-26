@@ -21,7 +21,10 @@ with a name allows that one name only.
 |---|---|---|
 | `agent.account_usage` | whole module | developer-guide / plugins docs |
 | `agent.acp_client` | whole module | developer-guide / plugins docs |
+| `agent.browser_page_backend` | `AtomicFillField` | developer-guide / plugins docs |
+| `agent.browser_page_backend` | `AtomicFillResult` | developer-guide / plugins docs |
 | `agent.browser_page_backend` | `BrowserPageBackend` | developer-guide / plugins docs |
+| `agent.browser_page_backend` | `FillMode` | developer-guide / plugins docs |
 | `agent.browser_provider` | whole module | developer-guide / plugins docs |
 | `agent.context_engine` | whole module | developer-guide / plugins docs |
 | `agent.credential_pool` | whole module | developer-guide / plugins docs |

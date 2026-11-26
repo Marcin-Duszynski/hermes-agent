@@ -146,6 +146,40 @@ and any failure on that path is reported with fixed text, so your exception neve
 Send a secret script only over a transport that keeps it out of argv and off the network in clear text
 (loopback or HTTPS), never follow a redirect with it, and never log it.
 
+### Atomic fills and strict mode
+
+A browser whose server can fill a form itself answers `fill_mode` with `FillMode.ATOMIC`. The vault
+still reads the origin and inspects the form with non-secret scripts, but it hands the values to
+`atomic_fill` instead of sending a script that carries them; a login is submitted in that same step:
+
+```python
+from agent.browser_page_backend import AtomicFillResult, BrowserPageBackend, FillMode
+
+
+class MyAtomicPages(BrowserPageBackend):
+    name = "mybrowser"
+
+    def has_page(self, task_id: str) -> bool:
+        ...
+
+    def evaluate(self, task_id: str, expression: str, *, secret: bool):
+        ...  # non-secret inspection only; raise when secret=True
+
+    def fill_mode(self, task_id: str) -> FillMode:
+        return FillMode.ATOMIC  # FillMode.REFUSED: no secret write on this page at all
+
+    def atomic_fill(self, task_id, *, origin, fields, submit) -> AtomicFillResult:
+        ...  # check the origin, fill each field.selector with field.value, submit, return ok + url
+        return AtomicFillResult(ok=True, url="https://example.com/home")
+```
+
+Each field's `selector` addresses the control the vault's inspection stamped
+(`[data-hermes-vault-slot-<nonce>="<index>"]`, matched inside open shadow roots too), with a `role`
+(`identifier`, `password`, `payment`, `address`, `otp`). `AtomicFillResult.error` is a short fixed code
+(`origin_mismatch`, `field_not_found`, ...); anything else is reported as `failed`. `FillMode.REFUSED`
+makes the vault refuse before it resolves any value, so a strict backend never falls back to a
+script. A backend whose `fill_mode` raises is treated as refusing.
+
 The provenance rule above applies here too (bundled, or catalog `verified`/`official` at its pin),
 and the registration is refused under `plugins.isolation: host`, because the fill script carries the
 credential and must stay in the Hermes process.

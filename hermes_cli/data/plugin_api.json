@@ -13,7 +13,10 @@
       "entries": [
         "agent.account_usage",
         "agent.acp_client",
+        "agent.browser_page_backend:AtomicFillField",
+        "agent.browser_page_backend:AtomicFillResult",
         "agent.browser_page_backend:BrowserPageBackend",
+        "agent.browser_page_backend:FillMode",
         "agent.browser_provider",
         "agent.context_engine",
         "agent.credential_pool",

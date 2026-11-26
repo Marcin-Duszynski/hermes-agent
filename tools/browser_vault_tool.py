@@ -237,6 +237,13 @@ def _eval_js(task_id: str, expression: str) -> dict[str, Any]:
     return {"success": False, "error": str(sup.get("error") or "evaluate failed")}
 
 
+def _fill_mode(task_id: str):
+    """The pinned channel's ``FillMode`` and its page backend (None = the CDP session)."""
+    from tools.browser_vault_atomic import page_fill_mode
+    page, _session, _refusal = _eval_channel(task_id)
+    return page_fill_mode(page, task_id), page
+
+
 def _ensure_supervisor(task_id: str):
     """The supervisor for ``task_id`` (browser_exec attaches one on every call), attaching one on demand to
     the task's session CDP endpoint when none is running. None when no endpoint is known; a fill then
@@ -620,10 +627,18 @@ def _enter_code_on_page(backend: Any, handle: str, meta: Any, origin: str, effec
     from agent.vault_backends.unlock import can_prompt_here, get_code_prompt_callback
     from agent.vault_login_classifier import (LoginControl, build_fill_js, build_inspection_js, build_otp_fills,
                                               classify_otp_controls)
+    from agent.browser_page_backend import FillMode
+    from tools.browser_vault_atomic import STRICT_REFUSAL
 
     site = origin.split("://", 1)[-1]
+    mode, page = _fill_mode(effective_task_id)
+    if mode is FillMode.REFUSED:
+        return json.dumps(STRICT_REFUSAL)
     inspect = _eval_js(effective_task_id, build_inspection_js(nonce))
-    raw_controls = _parse_json_result(inspect.get("result")) if inspect.get("success") else None
+    if not inspect.get("success"):  # e.g. a credential-tainted tab whose server refuses page scripts
+        return json.dumps({"success": False, "error_type": "inspect_failed",
+                           "error": f"Could not inspect the page for its code field: {inspect.get('error', 'eval failed')}"})
+    raw_controls = _parse_json_result(inspect.get("result"))
     if isinstance(raw_controls, str):
         raw_controls = _parse_json_result(raw_controls)
     otp_controls = classify_otp_controls([LoginControl.from_dict(r) for r in (raw_controls or []) if isinstance(r, dict)])
@@ -635,6 +650,13 @@ def _enter_code_on_page(backend: Any, handle: str, meta: Any, origin: str, effec
     def write(code: str, source: str) -> str:
         register_vault_redaction_value(code, transient=True)
         fills = build_otp_fills(otp_controls, code)
+        if mode is FillMode.ATOMIC:
+            del code
+            written = _atomic_channel_write(page, effective_task_id, fills, nonce, origin, kind="otp", submit=False)
+            if not written.get("success"):
+                return json.dumps(written)
+            return json.dumps({"success": True, "filled_fields": written["filled"], "origin": origin, "source": source,
+                               "next": "Submit the form (many sites auto-submit when the last digit lands)."})
         result = _eval_js_secret(effective_task_id, build_fill_js(fills, expected_origin=origin, nonce=nonce))
         del code
         if not result.get("success"):
@@ -1098,8 +1120,14 @@ def _fill_bound_page(backend: Any, handle: str, meta: Any, page_origin: str, eff
         select_checkout_fills,
         select_password_fill,
     )
+    from agent.browser_page_backend import FillMode
     from agent.vault_backends import UnlockRequired
     from agent.vault_store import ADDRESS_FIELDS, PAYMENT_FIELDS, scrub_secret_from_text
+    from tools.browser_vault_atomic import STRICT_REFUSAL
+
+    mode, mode_page = _fill_mode(effective_task_id)
+    if mode is FillMode.REFUSED:  # before any value is resolved
+        return json.dumps(STRICT_REFUSAL)
 
     # ── Inspect + classify page controls ────────────────────────────────────
     inspect = _eval_js(effective_task_id, build_inspection_js(nonce))
@@ -1157,6 +1185,10 @@ def _fill_bound_page(backend: Any, handle: str, meta: Any, page_origin: str, eff
     for value in (secret.values() if meta.kind == "payment" else [secret.get("password", "")]):
         register_vault_redaction_value(value)
 
+    if mode is FillMode.ATOMIC:
+        return _atomic_fill_result(mode_page, backend, meta, fills, nonce, page_origin, effective_task_id,
+                                   identifier_filled=bool(identifier_fill))
+
     # Trusted typing (CDP ``Input.insertText``) types the identifier when the task's CDP supervisor
     # is available: a controlled input (React/Vue/MUI) accepts a trusted input event and rejects a
     # JS value write. ``Input.insertText`` types into whatever holds focus, so the focus is
@@ -1202,6 +1234,38 @@ def _fill_bound_page(backend: Any, handle: str, meta: Any, page_origin: str, eff
         out["next"] = _login_next(meta, identifier_filled=bool(identifier_fill))
     if meta.kind != "login":
         out["fields"] = sorted(f["token"] for f in fills)  # which controls were targeted, never the values
+    return json.dumps(out)
+
+
+def _atomic_channel_write(page: Any, task_id: str, fills: list[dict[str, Any]], nonce: str, origin: str, *,
+                          kind: str, submit: bool) -> dict[str, Any]:
+    """``atomic_write`` on the channel the operation checked: refused when that channel moved, or while a
+    human holds the Bot Desktop screen, exactly like a scripted write."""
+    from tools.browser_vault_atomic import atomic_write
+    current, _session, refusal = _eval_channel(task_id)
+    if refusal is not None or current is not page:
+        return refusal or dict(_MOVED)
+    taken = _human_lease_refusal(task_id)
+    if taken is not None:
+        return taken
+    return atomic_write(page, task_id, fills, nonce, origin, kind=kind, submit=submit)
+
+
+def _atomic_fill_result(page: Any, backend: Any, meta: Any, fills: list[dict[str, Any]], nonce: str, origin: str,
+                        task_id: str, *, identifier_filled: bool) -> str:
+    """Fill (and for a login, submit) through the page backend's server in one step."""
+    from tools.browser_vault_atomic import login_next
+    login = meta.kind == "login"
+    written = _atomic_channel_write(page, task_id, fills, nonce, origin, kind=meta.kind, submit=login)
+    if not written.get("success"):
+        return json.dumps(written)
+    out = {"success": True, "filled_fields": written["filled"], "backend": backend.name, "kind": meta.kind,
+           "origin": origin, "submitted": login}
+    if login:
+        out["identifier_filled"] = identifier_filled
+        out["next"] = login_next(written.get("url"))
+    else:
+        out["fields"] = sorted(f["token"] for f in fills)
     return json.dumps(out)
 
 
