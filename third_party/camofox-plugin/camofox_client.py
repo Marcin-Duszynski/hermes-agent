@@ -255,7 +255,7 @@ def server_capabilities(*, refresh: bool = False) -> frozenset[str]:
             body = resp.json() if resp.status_code == 200 else {}
         listed = body.get("capabilities") if isinstance(body, dict) else None
         caps = frozenset(c for c in listed if isinstance(c, str)) if isinstance(listed, list) else frozenset()
-    except Exception as exc:
+    except Exception as exc:  # health: allow BLE001 -- a failed probe means "no capabilities": strict mode refuses
         logger.debug("Camofox capability probe failed: %s", exc)
     _capabilities_by_url[url] = (time.monotonic(), caps)
     return caps

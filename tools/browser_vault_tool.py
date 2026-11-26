@@ -737,7 +737,7 @@ def browser_vault_fill(handle: str, task_id: Optional[str] = None, *, with_ident
                            "error": "The user did not confirm filling this payment card. Do not retry; ask them instead."})
 
     with backend.fill_context(), _pinned_page_session(effective_task_id, page) as unpinned:
-        refusal = unpinned or snapshot_refusal(backend, handle, meta, page.origin)
+        refusal = unpinned or snapshot_refusal(backend, handle, meta, page.origin) or _strict_refusal(effective_task_id)
         if refusal is not None:
             return json.dumps(refusal)
         nonce = secrets.token_hex(8)  # binds this fill to THIS inspection's stamps
@@ -1123,11 +1123,8 @@ def _fill_bound_page(backend: Any, handle: str, meta: Any, page_origin: str, eff
     from agent.browser_page_backend import FillMode
     from agent.vault_backends import UnlockRequired
     from agent.vault_store import ADDRESS_FIELDS, PAYMENT_FIELDS, scrub_secret_from_text
-    from tools.browser_vault_atomic import STRICT_REFUSAL
 
-    mode, mode_page = _fill_mode(effective_task_id)
-    if mode is FillMode.REFUSED:  # before any value is resolved
-        return json.dumps(STRICT_REFUSAL)
+    mode, mode_page = _fill_mode(effective_task_id)  # REFUSED was answered before this call; asked again here
 
     # ── Inspect + classify page controls ────────────────────────────────────
     inspect = _eval_js(effective_task_id, build_inspection_js(nonce))
@@ -1185,8 +1182,8 @@ def _fill_bound_page(backend: Any, handle: str, meta: Any, page_origin: str, eff
     for value in (secret.values() if meta.kind == "payment" else [secret.get("password", "")]):
         register_vault_redaction_value(value)
 
-    if mode is FillMode.ATOMIC:
-        return _atomic_fill_result(mode_page, backend, meta, fills, nonce, page_origin, effective_task_id,
+    if mode is not FillMode.EVALUATE:  # never a scripted write unless the backend says so
+        return _atomic_fill_result(mode, mode_page, backend, meta, fills, nonce, page_origin, effective_task_id,
                                    identifier_filled=bool(identifier_fill))
 
     # Trusted typing (CDP ``Input.insertText``) types the identifier when the task's CDP supervisor
@@ -1251,10 +1248,21 @@ def _atomic_channel_write(page: Any, task_id: str, fills: list[dict[str, Any]], 
     return atomic_write(page, task_id, fills, nonce, origin, kind=kind, submit=submit)
 
 
-def _atomic_fill_result(page: Any, backend: Any, meta: Any, fills: list[dict[str, Any]], nonce: str, origin: str,
-                        task_id: str, *, identifier_filled: bool) -> str:
-    """Fill (and for a login, submit) through the page backend's server in one step."""
-    from tools.browser_vault_atomic import login_next
+def _strict_refusal(task_id: str) -> Optional[dict[str, Any]]:
+    """The refusal when the pinned page takes no secret write at all (``FillMode.REFUSED``), else None."""
+    from agent.browser_page_backend import FillMode
+    from tools.browser_vault_atomic import STRICT_REFUSAL
+    return dict(STRICT_REFUSAL) if _fill_mode(task_id)[0] is FillMode.REFUSED else None
+
+
+def _atomic_fill_result(mode: Any, page: Any, backend: Any, meta: Any, fills: list[dict[str, Any]], nonce: str,
+                        origin: str, task_id: str, *, identifier_filled: bool) -> str:
+    """Fill (and for a login, submit) through the page backend's server in one step; REFUSED (the mode
+    changed since the early check) refuses here, after resolving, without writing anything."""
+    from agent.browser_page_backend import FillMode
+    from tools.browser_vault_atomic import STRICT_REFUSAL, login_next
+    if mode is not FillMode.ATOMIC:
+        return json.dumps(STRICT_REFUSAL)
     login = meta.kind == "login"
     written = _atomic_channel_write(page, task_id, fills, nonce, origin, kind=meta.kind, submit=login)
     if not written.get("success"):

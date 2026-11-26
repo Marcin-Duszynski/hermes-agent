@@ -563,12 +563,13 @@ def _compute_tool_definitions(enabled_toolsets: Optional[list[str]] = None, disa
     except Exception as e:  # pragma: no cover — never break tool loading
         logger.warning("Tool search assembly skipped: %s", e)
 
-    from tools.disabled_tools_policy import disabled_tool_refusal
+    from tools.disabled_tools_policy import disabled_tools
     from tools.hosted_tool_policy import hosted_tool_refusal
     # A hosted scope runs only its allowlist (the tool_search bridge included), and a profile's
     # agent.disabled_tools never run: advertising them would only earn refusals.
+    denied = disabled_tools()
     return [tool for tool in filtered_tools if hosted_tool_refusal(name := tool["function"]["name"]) is None
-            and disabled_tool_refusal(name) is None]
+            and name not in denied]
 
 
 def _active_model_config() -> tuple[str, dict[str, Any]]:
@@ -932,9 +933,8 @@ def handle_function_call(
     function_name = _LEGACY_TOOL_ALIASES.get(function_name, function_name)
     ids = _CallIds(task_id, session_id, tool_call_id, turn_id, api_request_id, conversation_id)
     start = time.monotonic()
-    from tools.disabled_tools_policy import disabled_tool_refusal
-    from tools.hosted_tool_policy import hosted_tool_refusal
-    if refusal := hosted_tool_refusal(function_name) or disabled_tool_refusal(function_name):
+    from tools.disabled_tools_policy import dispatch_refusal
+    if refusal := dispatch_refusal(function_name)[0]:
         # Callers outside the agent loop (execute_code RPC, the session kernel, the MCP bridge,
         # connector batches) meet the same allowlist and deny list before bridges, connectors or the registry.
         return tool_error(refusal)

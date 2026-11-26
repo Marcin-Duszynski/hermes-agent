@@ -355,10 +355,9 @@ _RAW_INLINE_TOOL_EXECUTORS: dict[str, InlineToolExecutor] = {
 
 def _coerced(name: str, executor: InlineToolExecutor) -> InlineToolExecutor:
     def _exec(agent, args: dict, ctx: InlineToolContext) -> Any:
-        from tools.disabled_tools_policy import disabled_tool_refusal
-        from tools.hosted_tool_policy import hosted_tool_refusal
+        from tools.disabled_tools_policy import dispatch_refusal
         # the table is an execution primitive: same allowlist and deny list
-        if refusal := hosted_tool_refusal(name) or disabled_tool_refusal(name):
+        if refusal := dispatch_refusal(name)[0]:
             return json.dumps({"error": refusal}, ensure_ascii=False)
         return call_with_arg_checks(
             registry.get_entry(name), coerce_tool_args(name, args), lambda checked: executor(agent, checked, ctx))

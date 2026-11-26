@@ -710,11 +710,8 @@ def _dispatch_authorized_once(
     # Deny-by-default for a hosted scope, before plugin hooks, guardrails or any executor: every
     # sequential, concurrent and batched call reaches its executor (inline, memory provider, context
     # engine, registry) only through here.
-    from tools.disabled_tools_policy import disabled_tool_refusal
-    from tools.hosted_tool_policy import hosted_tool_refusal
-    block_message, block_error_type = hosted_tool_refusal(ref.name), "hosted_tool_refused"
-    if block_message is None:  # the profile's agent.disabled_tools, refused the same way
-        block_message, block_error_type = disabled_tool_refusal(ref.name), "disabled_tool"
+    from tools.disabled_tools_policy import dispatch_refusal  # hosted allowlist, then agent.disabled_tools
+    block_message, block_error_type = dispatch_refusal(ref.name)
     if block_message is None:
         block_message, block_error_type = scope_block, "tool_scope_block"
     if block_message is None:
@@ -793,9 +790,8 @@ def _run_agent_tool_execution_middleware(
 
     trace = middleware_trace if middleware_trace is not None else []
     state = _ManagedToolResult(result=None, args=function_args, middleware_trace=trace, blocked=False, dispatched=False)
-    from tools.disabled_tools_policy import disabled_tool_refusal
-    from tools.hosted_tool_policy import hosted_tool_refusal
-    if hosted_tool_refusal(function_name) is not None or disabled_tool_refusal(function_name) is not None:
+    from tools.disabled_tools_policy import dispatch_refusal
+    if dispatch_refusal(function_name)[0] is not None:
         # Refused (hosted scope, or agent.disabled_tools) before Relay and every request/execution
         # middleware: no host-side callback sees, rewrites or acts on a call that will not run.
         state.dispatched = True

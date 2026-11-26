@@ -31,6 +31,15 @@ def disabled_tools() -> frozenset[str]:
     return frozenset(name.strip() for name in parse_config_string_list(raw or []) if name.strip())
 
 
+def dispatch_refusal(tool_name: str) -> tuple[Optional[str], str]:
+    """``(message, error_type)`` for a call that may not run: the hosted allowlist first, then the
+    profile's deny list. ``message`` is ``None`` when the call may run."""
+    from tools.hosted_tool_policy import hosted_tool_refusal
+    if (hosted := hosted_tool_refusal(tool_name)) is not None:
+        return hosted, "hosted_tool_refused"
+    return disabled_tool_refusal(tool_name), "disabled_tool"
+
+
 def disabled_tool_refusal(tool_name: str) -> Optional[str]:
     """Why *tool_name* may not run in this profile, or ``None``."""
     if tool_name not in disabled_tools():

@@ -264,11 +264,7 @@ DEFAULT_CONFIG = {
         # provider or get a last-chance text fallback); "text" = always pre-analyze with
         # vision_analyze and prepend the description. vision_analyze stays a tool regardless.
         "image_input_mode": "auto",
-        "disabled_toolsets": [],
-        # Single tools removed from every agent this profile runs (delegated children included), after
-        # toolsets are resolved and disabled_toolsets subtracted; refused at dispatch too. E.g.
-        # [browser_console, browser_vision]. See tools/disabled_tools_policy.py.
-        "disabled_tools": [],
+        "disabled_toolsets": [], "disabled_tools": [],  # disabled_tools: single tools (tools/disabled_tools_policy.py)
         # Model name (any reasonable spelling) -> effort level; overrides agent.reasoning_effort
         # when the current model matches. Edit in config.yaml (no CLI support: dots in keys).
         "reasoning_overrides": {},
