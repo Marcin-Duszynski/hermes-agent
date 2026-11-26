@@ -1,8 +1,9 @@
 name: camofox
-repo: https://github.com/NousResearch/hermes-official-plugins
-sha: 269ddcbc8598ece2dc5bb82115ac68954bc4024f
+repo: https://github.com/Marcin-Duszynski/hermes-official-plugins
+sha: 4b58fdb412967f3c15da647a583eb5576479c916
 subdir: camofox
-description: 'Camofox browser backend: browse with a self-hosted anti-detection Firefox (Camoufox, C++
+description: 'Strict-vault fork (local entry; package hermes-camofox-strict): browser_vault fills go only through
+  the camofox-login server''s atomic vault-login when browser.camofox.strict_vault is set. Camofox browser backend: browse with a self-hosted anti-detection Firefox (Camoufox, C++
   fingerprint spoofing) through the camofox-browser REST server. Registers the browser_* tools (navigate,
   snapshot with clickable refs, click, type, scroll, back, press, get_images, vision, JavaScript console,
   plus cookie import when CAMOFOX_API_KEY is set) in the `camofox` toolset, with `hermes camofox
@@ -17,12 +18,12 @@ description: 'Camofox browser backend: browse with a self-hosted anti-detection 
   cookies.txt files only from browser.camofox.cookies_dir (default ~/.camofox/cookies). browser_vault fills
   saved passwords on the Camofox tab (sent only to a loopback or HTTPS CAMOFOX_URL). Inert on Hermes
   cores that still bundle Camofox.'
-maintainer: NousResearch
-tier: official
+maintainer: Marcin-Duszynski
+tier: verified
 category: web
 version: "1.2.0"
-image: https://raw.githubusercontent.com/NousResearch/hermes-official-plugins/269ddcbc8598ece2dc5bb82115ac68954bc4024f/assets/camofox.jpg
-docs_url: https://github.com/NousResearch/hermes-official-plugins/tree/main/camofox
+image: https://raw.githubusercontent.com/Marcin-Duszynski/hermes-official-plugins/4b58fdb412967f3c15da647a583eb5576479c916/assets/camofox.jpg
+docs_url: https://github.com/Marcin-Duszynski/hermes-official-plugins/tree/strict-vault/camofox
 capabilities:
   provides_tools:
   - browser_navigate
