@@ -5,6 +5,10 @@ indent-width = 4
 # The oldest Python we support (requires-python): quote-stripping (UP037) and every other
 # version-gated fix must stay valid where annotations are evaluated eagerly (< 3.14).
 target-version = "py311"
+# Paths passed explicitly (the pre-commit hook passes staged files) still honour `exclude`.
+force-exclude = true
+# Vendored upstream code (third_party/<name>/) keeps its upstream style; it is linted upstream.
+extend-exclude = ["third_party"]
 
 [format]
 # Like Black, use double quotes for strings.
