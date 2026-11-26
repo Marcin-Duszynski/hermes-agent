@@ -1,7 +1,8 @@
 # Camofox service: atomic vault login and credential-tainted tabs
 
 Contract between camofox-browser (the service) and the Hermes Camofox plugin (the client), version 1.
-The plugin side is implemented; this page is what the service has to provide.
+Both sides are implemented: the Hermes plugin here, the service in `third_party/camofox-login-service`
+(an overlay on pinned camofox-browser v1.19.0, deployed by `deploy/camofox-login`).
 
 **Goal:** a saved password reaches the login form without ever travelling inside page JavaScript, and
 afterwards nothing the agent can call on that tab (page scripts, screenshots, DOM values) reads it back.
@@ -35,15 +36,17 @@ Same authentication as the other tab routes (`Authorization: Bearer <CAMOFOX_API
 ```
 
 - `origin`: the exact origin (scheme://host[:port]) Hermes checked against the saved item.
-- `fields[].selector`: a CSS attribute selector for a control Hermes's inspection stamped. It must match
-  inside open shadow roots too (Playwright's CSS engine does this by default).
+- `fields[].selector`: the stamp Hermes's inspection put on the control, exactly
+  `[data-hermes-vault-slot-<hex nonce>="<index>"]`; anything else (free CSS, `text=`/`xpath=` engines)
+  is `400 bad_request`. It must match inside open shadow roots too (Playwright's CSS engine does).
 - `fields[].role`: `identifier`, `password`, `payment`, `address` or `otp`. Informational; a server may
   use it to pick how it submits.
 - `submit`: `true` for a login, `false` for card/address/one-time-code fills.
 
 The service, in this order:
 
-1. Find the tab, owned by `userId`. Missing → `404 {"ok": false, "error": "tab_not_found"}`.
+1. Find the tab, owned by `userId`. Missing → `404 {"ok": false, "error": "tab_not_found"}`. A session
+   recording a Playwright trace (which would capture the filled DOM) → `409 tracing_active`.
 2. Compare `new URL(page.url()).origin` with `origin`, exactly (no parent domain, no wildcard).
    Different → `409 {"ok": false, "error": "origin_mismatch"}`, nothing written.
 3. Mark the tab credential-tainted (section 3). Do this before writing anything, so a failure halfway
@@ -72,6 +75,7 @@ Rules for every path:
 | `tab_not_found` | 404 | no such tab for this user |
 | `origin_mismatch` | 409 | the page is not on `origin`; nothing written |
 | `busy` | 409 | another vault-login runs on this tab |
+| `tracing_active` | 409 | the session records a Playwright trace |
 | `field_not_found` | 422 | a selector matched zero or several controls |
 | `value_rejected` | 422 | a control did not keep the value written |
 | `bad_request` | 400 | malformed body |
@@ -82,10 +86,14 @@ From step 3 above until the tab is closed (`DELETE /tabs/:id`, `DELETE /sessions
 browser restart), the tab is tainted. Navigating inside the tab does not clear it: a single-page app
 can keep the password in memory after the submit. On a tainted tab:
 
-- `POST /tabs/:id/evaluate` → `423 {"ok": false, "error": "credential_tainted"}`.
-- `GET /tabs/:id/screenshot` → `423 {"ok": false, "error": "credential_tainted"}`.
-- `GET /tabs/:id/snapshot` still works, but every form control's value is replaced by `«masked»` in the
-  accessibility text (textbox, searchbox, combobox, spinbutton), not only password fields.
+- Default deny: only navigation and input routes pass (`navigate`, `click`, `type`, `press`, `scroll`,
+  `back`, `forward`, `refresh`, `wait`, `select`, `activate`, `viewport`, `mouse-wheel`, `drag`,
+  `vault-login`, `GET snapshot`, `GET links`, `GET stats`, `DELETE` the tab). Everything else under
+  `/tabs/:id/`, `evaluate` and `screenshot` included (also `ax`, `actionables`, `extract`,
+  `init-script`, `images`, `downloads`, ...), answers `423 {"ok": false, "error": "credential_tainted"}`.
+- `GET /tabs/:id/snapshot` (and the legacy `GET /snapshot?targetId=`) still works, but every form
+  control's value is replaced by `«masked»` in the accessibility text (textbox, searchbox, combobox,
+  spinbutton), not only password fields, and every `value` in the page-structure data is masked.
 - `GET /tabs` lists the tab with `"vaultTainted": true`, so a restarted Hermes that adopts the tab
   treats it as tainted too.
 - Clicking, typing, scrolling, pressing keys and navigating keep working: the logged-in session is
@@ -109,7 +117,7 @@ out of the model's normal output. Cookie import/export must keep requiring the A
 curl -sS -X POST "$CAMOFOX_URL/tabs/$TAB/vault-login" \
   -H "Authorization: Bearer $CAMOFOX_API_KEY" -H 'Content-Type: application/json' \
   --data '{"userId":"hermes_test","origin":"https://login.example.com","submit":true,
-           "fields":[{"selector":"#user","value":"dummy@example.com","role":"identifier"},
-                     {"selector":"#pass","value":"dummy-password-1","role":"password"}]}'
+           "fields":[{"selector":"[data-hermes-vault-slot-0a1b=\"0\"]","value":"dummy@example.com","role":"identifier"},
+                     {"selector":"[data-hermes-vault-slot-0a1b=\"1\"]","value":"dummy-password-1","role":"password"}]}'
 # → {"ok":true,"url":"https://login.example.com/home"}
 ```

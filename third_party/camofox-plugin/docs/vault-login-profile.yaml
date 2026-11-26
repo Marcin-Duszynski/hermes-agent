@@ -1,18 +1,29 @@
 # Example config.yaml for a dedicated `vault-login` Hermes profile (config only; nothing here creates it).
 #
-# Purpose: the one profile allowed to fill saved logins. It drives the headless Camofox browser and
-# browser_vault and nothing else: no shell, no code, no files, no subagents, no desktop control, no
-# cron, no MCP, no skills, no memory. Every other profile keeps the vault off.
+# Purpose: the one profile allowed to fill saved logins. It drives the login browser (the
+# camofox-login service: a separate OS user on this server, 127.0.0.1:9390, see
+# deploy/camofox-login/README.md) and browser_vault, and nothing else: no shell, no code, no files,
+# no subagents, no desktop control, no cron, no MCP, no skills, no memory. Every other profile keeps
+# the vault off.
 #
-# To use it on a host (not done here):
+# The browser endpoint and its key are not config.yaml settings: the Camofox plugin reads them from
+# the profile's .env. See vault-login-profile.env.example next to this file:
+#   CAMOFOX_URL=http://127.0.0.1:9390
+#   CAMOFOX_API_KEY=<contents of ~/.config/camofox-login/access-key>
+#
+# To use it (owner, after deploy/camofox-login/install.sh; not done here):
 #   hermes profile create vault-login
-#   copy this file to that profile's config.yaml (see `hermes profile show vault-login` for the path)
-#   put CAMOFOX_URL / CAMOFOX_API_KEY in that profile's .env
+#   copy this file to that profile's config.yaml (`hermes profile show vault-login` for the path)
+#   write that profile's .env as in vault-login-profile.env.example
 #   unlock Bitwarden only from an interactive TUI or a gateway prompt in that process
 #
 # Requires: Hermes with agent.disabled_tools and the FillMode seam; the Camofox plugin with
-# browser.camofox.strict_vault; a camofox-browser server implementing docs/vault-login-endpoint.md
-# (without it, strict mode refuses every fill instead of falling back to page scripts).
+# browser.camofox.strict_vault (third_party/camofox-plugin); the camofox-login service (it
+# implements docs/vault-login-endpoint.md; without it strict mode refuses every fill instead of
+# falling back to page scripts).
+
+plugins:
+  enabled: [camofox]
 
 # The CLI/TUI tool selection: the Camofox browser tools and the core `browser` toolset (which holds
 # browser_vault). `no_mcp` keeps every MCP server off even if one is configured later.

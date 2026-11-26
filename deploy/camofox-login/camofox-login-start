@@ -1,0 +1,10 @@
+#!/bin/sh
+# ExecStart of camofox-login.service: load the access key from the state dir (0600, owned by the
+# service user) into the server's environment, never onto a command line, then run the server.
+set -eu
+key_file="${STATE_DIRECTORY:-/var/lib/camofox-login}/access-key"
+[ -s "$key_file" ] || { echo "camofox-login: missing access key $key_file" >&2; exit 1; }
+CAMOFOX_ACCESS_KEY="$(cat "$key_file")"
+export CAMOFOX_ACCESS_KEY
+cd /opt/camofox-login/app
+exec /opt/camofox-login/node/bin/node server.js

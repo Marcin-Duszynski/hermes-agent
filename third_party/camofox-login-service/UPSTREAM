@@ -1,0 +1,7 @@
+# Pinned upstream for the camofox-login service. build.sh refuses any other commit.
+repo=https://github.com/jo-inc/camofox-browser.git
+tag=v1.19.0
+commit=31376c27db94204ffdc635ae71a7f61328e91a5e
+# Camoufox browser build the tag downloads (lib/camoufox-download.js BUNDLED_CAMOUFOX_RELEASE);
+# its release ships camoufox-152.0.4-beta.30-lin.arm64.zip (Linux ARM64) and lin.x86_64.
+camoufox_release=152.0.4-beta.30

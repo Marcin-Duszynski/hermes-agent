@@ -1,0 +1,13 @@
+{
+  "id": "camofox-browser",
+  "name": "Camofox Browser (camofox-login)",
+  "version": "1.6.0",
+  "newPageTimeoutMs": 10000,
+  "interactive": { "mode": "off" },
+  "plugins": {
+    "vault-login": { "enabled": true },
+    "persistence": { "enabled": true },
+    "youtube": { "enabled": false },
+    "vnc": { "enabled": false }
+  }
+}

@@ -64,6 +64,15 @@ def test_every_name_in_the_profile_is_a_real_toolset(vault_login_profile):
     from toolsets import validate_toolset
     assert all(validate_toolset(name) for name in vault_login_profile["agent"]["disabled_toolsets"])
     assert vault_login_profile["browser"]["camofox"]["strict_vault"] is True
+    assert vault_login_profile["plugins"]["enabled"] == ["camofox"]
+
+
+def test_the_env_example_points_at_the_login_service():
+    """The camofox-login service (deploy/camofox-login) listens on 127.0.0.1:9390 only."""
+    env = dict(line.split("=", 1) for line in (PROFILE.parent / "vault-login-profile.env.example").read_text()
+               .splitlines() if line and not line.startswith("#"))
+    assert env["CAMOFOX_URL"] == "http://127.0.0.1:9390"
+    assert "access-key" in env["CAMOFOX_API_KEY"]  # a placeholder naming the key file, never a key
 
 
 def test_the_profile_offers_only_the_browser_basics_and_the_vault(vault_login_profile):

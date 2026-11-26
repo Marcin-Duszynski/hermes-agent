@@ -1,0 +1,63 @@
+[Unit]
+Description=Camofox login browser (atomic vault-login, credential-tainted tabs)
+Documentation=file:///opt/camofox-login/README.md
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=camofox-login
+Group=camofox-login
+ExecStart=/opt/camofox-login/bin/camofox-login-start
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=30
+
+# Loopback only; nothing else may be bound.
+Environment=CAMOFOX_PORT=9390
+Environment=CAMOFOX_BIND_HOST=127.0.0.1
+SocketBindAllow=tcp:9390
+SocketBindDeny=any
+
+Environment=NODE_ENV=production
+Environment=HOME=/var/lib/camofox-login
+Environment=XDG_CACHE_HOME=/var/lib/camofox-login/cache
+Environment=CAMOUFOX_INSTALL_DIR=/opt/camofox-login/camoufox
+Environment=CAMOFOX_PROFILE_DIR=/var/lib/camofox-login/profiles
+Environment=CAMOFOX_COOKIES_DIR=/var/lib/camofox-login/cookies
+Environment=CAMOFOX_UPLOADS_DIR=/var/lib/camofox-login/uploads
+Environment=CAMOFOX_TRACES_DIR=/var/lib/camofox-login/traces
+# Nothing leaves this host on its own: no crash reports, no add-on downloads.
+Environment=CAMOFOX_CRASH_REPORT_ENABLED=false
+Environment=CAMOFOX_DISABLE_DEFAULT_ADDONS=true
+
+# State (profiles, cookies, the access key) lives only here, 0700 camofox-login.
+StateDirectory=camofox-login
+StateDirectoryMode=0700
+UMask=0077
+
+# Hardening. Firefox needs JIT (no MemoryDenyWriteExecute) and its own sandbox namespaces
+# (no RestrictNamespaces).
+NoNewPrivileges=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectSystem=strict
+ProtectHome=yes
+ProtectProc=invisible
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictSUIDSGID=yes
+RestrictRealtime=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
+LockPersonality=yes
+SystemCallArchitectures=native
+CapabilityBoundingSet=
+AmbientCapabilities=
+KeyringMode=private
+
+[Install]
+WantedBy=multi-user.target

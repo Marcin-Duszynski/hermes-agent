@@ -1,0 +1,9 @@
+{
+  "name": "camofox-login-service-overlay",
+  "private": true,
+  "type": "module",
+  "description": "Overlay on pinned camofox-browser: POST /tabs/:id/vault-login and credential-tainted tabs. See README.md.",
+  "scripts": {
+    "test": "node --test tests/*.test.mjs"
+  }
+}
