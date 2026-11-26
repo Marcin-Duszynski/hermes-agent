@@ -91,3 +91,17 @@ def test_the_page_reading_tools_are_refused_even_by_name(vault_login_profile, na
     import model_tools
     out = model_tools.handle_function_call(name, {"expression": "1", "question": "x", "code": "1"}, task_id="t1")
     assert "agent.disabled_tools" in json.loads(out)["error"]
+
+
+def test_the_left_core_conversion_leaves_the_profile_alone(_isolated_home):
+    """Copied over a profile's config.yaml, the example must not look pre-split: the one-time "Camofox
+    left core" conversion turns core's `browser` toolset off in such a home, which takes browser_vault
+    with it (found running the profile end to end). The schema stamp marks the file post-split."""
+    from hermes_cli import left_core_migration as lcm
+
+    camofox_row = next(f for f in lcm.LEFT_CORE if f.plugin == "camofox")
+    text = PROFILE.read_text()
+    (_isolated_home / "config.yaml").write_text(text)
+    assert lcm._predates_split(_isolated_home, camofox_row) is False
+    (_isolated_home / "config.yaml").write_text(text.replace("_config_version: 54\n", ""))
+    assert lcm._predates_split(_isolated_home, camofox_row) is True  # what the stamp prevents

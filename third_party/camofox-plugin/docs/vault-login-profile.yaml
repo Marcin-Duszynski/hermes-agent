@@ -22,6 +22,11 @@
 # implements docs/vault-login-endpoint.md; without it strict mode refuses every fill instead of
 # falling back to page scripts).
 
+# The schema version this file was written for. Keep it when copying the file over a profile's
+# config.yaml: a config without it reads as pre-split, and the one-time "Camofox left core" conversion
+# then turns core's `browser` toolset off, which takes browser_vault with it.
+_config_version: 54
+
 plugins:
   enabled: [camofox]
 
