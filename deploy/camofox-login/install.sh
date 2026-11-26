@@ -97,7 +97,8 @@ install -m 0644 "$HERE/README.md" "$NEW/README.md"
 chown -R root:root "$NEW"
 chmod -R u+rwX,go+rX,go-w "$NEW"
 
-missing="$(ldd "$NEW/camoufox/camoufox-bin" "$NEW/camoufox/libxul.so" 2>/dev/null | grep 'not found' | sort -u || true)"
+# Camoufox bundles its own libs (libmozgtk, a newer libnss3, ...); resolve them from its dir first.
+missing="$(LD_LIBRARY_PATH="$NEW/camoufox" ldd "$NEW/camoufox/camoufox-bin" "$NEW/camoufox/libxul.so" 2>&1 | grep 'not found' | sort -u || true)"
 [ -z "$missing" ] || die "Camoufox needs system libraries that are missing:
 $missing
 Install them (e.g. apt-get install libgtk-3-0t64 libdbus-glib-1-2 libasound2t64 libx11-xcb1) and re-run."
