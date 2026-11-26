@@ -1067,6 +1067,26 @@ every entry here that the enabled toolsets fully cover.
 
 Leaving the list empty, or omitting the key, is a no-op.
 
+### Disabling single tools
+
+`agent.disabled_tools` removes individual tools when the rest of their toolset
+should stay, for example the page-script and screenshot tools of a browser
+backend:
+
+```yaml
+agent:
+  disabled_tools:
+    - browser_console
+    - browser_vision
+```
+
+The names are subtracted last, after toolsets are resolved and
+`disabled_toolsets` is applied, so no toolset adds them back. They are also
+refused at dispatch, so a model that calls one by name anyway (directly, through
+`tool_search`'s `tool_call`, or from `execute_code`) gets an error and nothing
+runs. The setting is read from the profile's config, so it covers every agent
+that profile runs, delegated subagents included.
+
 ## Git Worktree Isolation
 
 Enable isolated git worktrees for running multiple agents in parallel on the same repo:

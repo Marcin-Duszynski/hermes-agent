@@ -352,6 +352,9 @@ def _select_tool_names(enabled_toolsets: Optional[list[str]], disabled_toolsets:
     # disabled toolset are strictly stripped out. See issue #17309.
     if disabled_toolsets:
         _apply_toolset_selection(tools, disabled_toolsets, quiet_mode, disable=True)
+    # Single tools denied by the profile (agent.disabled_tools) go after whole toolsets, so nothing re-adds them.
+    from tools.disabled_tools_policy import disabled_tools
+    tools.difference_update(disabled_tools())
     return tools
 
 
@@ -560,10 +563,12 @@ def _compute_tool_definitions(enabled_toolsets: Optional[list[str]] = None, disa
     except Exception as e:  # pragma: no cover — never break tool loading
         logger.warning("Tool search assembly skipped: %s", e)
 
+    from tools.disabled_tools_policy import disabled_tool_refusal
     from tools.hosted_tool_policy import hosted_tool_refusal
-    # A hosted scope runs only its allowlist (the tool_search bridge included): advertising the
-    # rest would only earn refusals.
-    return [tool for tool in filtered_tools if hosted_tool_refusal(tool["function"]["name"]) is None]
+    # A hosted scope runs only its allowlist (the tool_search bridge included), and a profile's
+    # agent.disabled_tools never run: advertising them would only earn refusals.
+    return [tool for tool in filtered_tools if hosted_tool_refusal(name := tool["function"]["name"]) is None
+            and disabled_tool_refusal(name) is None]
 
 
 def _active_model_config() -> tuple[str, dict[str, Any]]:
@@ -927,10 +932,11 @@ def handle_function_call(
     function_name = _LEGACY_TOOL_ALIASES.get(function_name, function_name)
     ids = _CallIds(task_id, session_id, tool_call_id, turn_id, api_request_id, conversation_id)
     start = time.monotonic()
+    from tools.disabled_tools_policy import disabled_tool_refusal
     from tools.hosted_tool_policy import hosted_tool_refusal
-    if refusal := hosted_tool_refusal(function_name):
+    if refusal := hosted_tool_refusal(function_name) or disabled_tool_refusal(function_name):
         # Callers outside the agent loop (execute_code RPC, the session kernel, the MCP bridge,
-        # connector batches) meet the same allowlist before bridges, connectors or the registry.
+        # connector batches) meet the same allowlist and deny list before bridges, connectors or the registry.
         return tool_error(refusal)
 
     def _emit(result: Any, **extra: Any) -> Any:
