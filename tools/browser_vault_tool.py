@@ -633,7 +633,7 @@ def _enter_code_on_page(backend: Any, handle: str, meta: Any, origin: str, effec
                                      "an approval tap in an app, tell the user to complete it on their device and wait for the page to move on.")})
 
     def write(code: str, source: str) -> str:
-        register_vault_redaction_value(code)
+        register_vault_redaction_value(code, transient=True)
         fills = build_otp_fills(otp_controls, code)
         result = _eval_js_secret(effective_task_id, build_fill_js(fills, expected_origin=origin, nonce=nonce))
         del code
